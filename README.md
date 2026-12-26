@@ -1,0 +1,52 @@
+# VS Dosya Dönüştürücü
+
+Masaüstünde eklenti gibi çalışan, hafif ve minik bir dosya dönüştürücü.
+Devasa pencere yok: dosyayı sürükle-bırak, hedef formatı seç, dönüştür. Bitti.
+
+## Özellikler
+
+- 🪟 Küçük pencere (sürükle-bırak destekli), sistem tepsisinde bilinmez
+- 📊 Ofis formatları → PDF: `pptx`, `ppt`, `docx`, `doc`, `xlsx`, `xls`, `odt`, `ods`, `odp`
+  - Motor sırası: MS Office (varsa) → LibreOffice (varsa) → açıklayıcı hata
+- 🖼️ Görseller: `png`, `jpg`, `jpeg`, `webp`, `bmp`, `tiff` → `pdf`, `jpg`, `png`, `webp`
+- 📄 PDF → Görsel: her sayfa ayrı `png` / `jpg`
+- 📝 Metin: `txt` → `pdf`
+- ✅ Çoklu dosya desteği, bitenler için Windows bildirimi
+- 📦 Çıktı, kaynak dosyanın yanına kaydedilir
+
+## Kurulum (geliştirici)
+
+```powershell
+pip install -r requirements.txt
+python app.py
+```
+
+Ofis dönüşümleri için makinede **MS Office** ya da **LibreOffice** kurulu olmalı:
+
+```powershell
+winget install TheDocumentFoundation.LibreOffice
+```
+
+## .exe derleme
+
+```powershell
+pyinstaller --clean vs-donusturucu.spec
+```
+
+Çıktı: `dist\VS Dosya Dönüştürücü.exe`
+
+## Otomatik yayın (GitHub Actions)
+
+`main` dalına push → Actions derler → `Releases` altında güncel `.exe` hazır.
+Etiketle sürümlemek için:
+
+```powershell
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+## Yol haritası
+
+- [x] v1.0 — Ofis→PDF, görsel dönüşümleri, PDF→görsel, sürükle-bırak, bildirim
+- [ ] Sağ tık "Gönder → VS Dönüştürücü" kabuk entegrasyonu
+- [ ] Otomatik güncelleme kontrolü (uygulama içi)
