@@ -13,6 +13,7 @@ from tkinter import filedialog, messagebox
 
 import customtkinter as ctk
 
+import appicon
 import core
 
 # Sürükle-bırak varsa kullan, yoksa normal akışla devam et
@@ -24,7 +25,7 @@ except Exception:
 
 APP_NAME = "VS Dönüştürücü"
 APP_TITLE = "VS Dosya Dönüştürücü"
-APP_VERSION = "1.5.1"
+APP_VERSION = "1.5.2"
 
 # Tek-örnek: bu port üzerinden ikinci başlatmalar dosyaları aktarır
 INSTANCE_PORT = 47631
@@ -173,11 +174,26 @@ def _latest_tag_html():
     url = f"https://github.com/{REPO}/releases/latest"
     req = urllib.request.Request(
         url, headers={"User-Agent": "VS-Dosya-Donusturucu"})
-    with urllib.request.urlopen(req, timeout=10) as r:
+    with _urlopen(req, timeout=10) as r:
         final = r.geturl()
     if "/tag/" in final:
         return final.rsplit("/tag/", 1)[1].lstrip("v")
     return None
+
+
+def _urlopen(req, timeout=10):
+    """Sistem proxy ayarlari bozuksa dogrudan baglantiyla dener."""
+    import urllib.error
+    import urllib.request
+    try:
+        return urllib.request.urlopen(req, timeout=timeout)
+    except urllib.error.URLError as e:
+        if "unknown url type" in str(e) or "proxy" in str(e).lower() or \
+                "timed out" in str(e).lower():
+            opener = urllib.request.build_opener(
+                urllib.request.ProxyHandler({}))
+            return opener.open(req, timeout=timeout)
+        raise
 
 
 def _check_update():
@@ -187,7 +203,7 @@ def _check_update():
     req = urllib.request.Request(
         url, headers={"User-Agent": "VS-Dosya-Donusturucu"})
     try:
-        with urllib.request.urlopen(req, timeout=10) as r:
+        with _urlopen(req, timeout=10) as r:
             data = json.loads(r.read().decode("utf-8"))
     except Exception:
         # API hiz limiti (403) vb. -> HTML yonlendirmesiyle dene
@@ -251,17 +267,12 @@ class App(ctk.CTk):
     # ------------------------------------------------------------- yerleşim
 
     def _set_window_icon(self):
-        """Pencere + görev çubuğu ikonu (paketlenmiş logo)."""
-        if getattr(sys, "frozen", False):
-            icon = os.path.join(sys._MEIPASS, "assets", "logo.ico")
-        else:
-            icon = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                "assets", "logo.ico")
-        if os.path.isfile(icon):
-            try:
-                self.after(200, lambda p=icon: self.iconbitmap(p))
-            except Exception:
-                pass
+        """Pencere + görev çubuğu ikonu (kod içine gömülü, dosyasız)."""
+        try:
+            self._icon_ref = tk.PhotoImage(data=appicon.ICON_PNG_B64)
+            self.iconphoto(True, self._icon_ref)
+        except Exception:
+            pass
 
     def _build_ui(self):
         pad_x = 20
@@ -599,24 +610,33 @@ class App(ctk.CTk):
         self.pbar.set(0)
         self._log(f"⬇ v{tag} indiriliyor…", COL_TEXT)
 
-        def hook(count, bs, total):
-            if total > 0:
-                self.after(0, lambda p=min(1.0, count * bs / total):
-                           self.pbar.set(p))
-
         def work():
             import urllib.request
             try:
                 tmp = _exe_path() + ".yeni" if _exe_path() else \
                     os.path.join(os.environ["TEMP"], ASSET + ".yeni")
-                urllib.request.urlretrieve(url, tmp, reporthook=hook)
-                # Bütünlük: GitHub API'deki boyutla karşılaştır
-                if expected_size and \
-                        os.path.getsize(tmp) != int(expected_size):
+                req = urllib.request.Request(
+                    url, headers={"User-Agent": "VS-Dosya-Donusturucu"})
+                got = 0
+                total = 0
+                with _urlopen(req, timeout=30) as r, open(tmp, "wb") as f:
+                    total = int(r.headers.get("Content-Length") or 0)
+                    while True:
+                        chunk = r.read(65536)
+                        if not chunk:
+                            break
+                        f.write(chunk)
+                        got += len(chunk)
+                        if total:
+                            self.after(0, lambda p=min(1.0, got / total):
+                                       self.pbar.set(p))
+                # Bütünlük: GitHub API / Content-Length ile karşılaştır
+                if expected_size and got != int(expected_size) or \
+                        total and got != total:
                     os.remove(tmp)
                     raise OSError(
                         f"indirilen dosya boyutu beklenenden farklı "
-                        f"({os.path.getsize(tmp)} != {expected_size})")
+                        f"({got} != {expected_size or total})")
                 self.after(0, self._install_update, tmp, tag)
             except Exception as e:
                 self.after(0, self._download_fail, e)
@@ -677,8 +697,32 @@ def main():
         raise
 
 
+def _wait_theme_ready(retries=12, delay=0.4):
+    """Antivirüz ilk tarama kilidine karşı tema dosyasının açılmasını bekle.
+
+    Self-update sonrası ilk açılışta _MEI klasöründeki dosyalar bazen
+    PermissionError verir; App kurulmadan önce hazır olmasını sağlarız,
+    böylece çökme-retry döngüsü ve artık dosya kulpları olmaz.
+    """
+    import time
+    base = getattr(sys, "_MEIPASS", None)
+    if not base:
+        return
+    theme = os.path.join(base, "customtkinter", "assets", "themes",
+                         "blue.json")
+    for _ in range(retries):
+        try:
+            with open(theme, "rb"):
+                return
+        except FileNotFoundError:
+            return  # dosya gerçekten yok; main'deki retry mekanizması var
+        except OSError:
+            time.sleep(delay)
+
+
 def _run():
     _cleanup_old_update()
+    _wait_theme_ready()
     # Sağ tık menüsü / kısayol ile gelen dosya yolları
     files = [p.strip('"') for p in sys.argv[1:] if os.path.isfile(p)]
     srv = _try_bind()
