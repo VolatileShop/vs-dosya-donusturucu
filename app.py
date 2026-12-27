@@ -25,7 +25,7 @@ except Exception:
 
 APP_NAME = "VS Dönüştürücü"
 APP_TITLE = "VS Dosya Dönüştürücü"
-APP_VERSION = "1.5.2"
+APP_VERSION = "1.5.3"
 
 # Tek-örnek: bu port üzerinden ikinci başlatmalar dosyaları aktarır
 INSTANCE_PORT = 47631
@@ -267,12 +267,44 @@ class App(ctk.CTk):
     # ------------------------------------------------------------- yerleşim
 
     def _set_window_icon(self):
-        """Pencere + görev çubuğu ikonu (kod içine gömülü, dosyasız)."""
+        """Pencere + görev çubuğu ikonu.
+
+        iconphoto (başlık çubuğu) + iconbitmap (görev çubuğu — Windows
+        burada gerçek .ico bekler). .ico, _MEI'den kalicil konuma
+        kopyalanir; boylece dosya kulpu _MEI'ye baglanmaz.
+        """
         try:
             self._icon_ref = tk.PhotoImage(data=appicon.ICON_PNG_B64)
             self.iconphoto(True, self._icon_ref)
         except Exception:
             pass
+        self.after(250, self._apply_taskbar_icon)
+
+    def _taskbar_ico_path(self):
+        src_dir = getattr(sys, "_MEIPASS",
+                          os.path.dirname(os.path.abspath(__file__)))
+        src = os.path.join(src_dir, "assets", "logo.ico")
+        if not os.path.isfile(src):
+            return None
+        dst_dir = os.path.join(
+            os.environ.get("LOCALAPPDATA", os.environ.get("TEMP", ".")),
+            "VS Dosya Donusturucu")
+        dst = os.path.join(dst_dir, "logo.ico")
+        try:
+            os.makedirs(dst_dir, exist_ok=True)
+            with open(src, "rb") as a, open(dst, "wb") as b:
+                b.write(a.read())
+            return dst
+        except OSError:
+            return src if os.path.isfile(src) else None
+
+    def _apply_taskbar_icon(self):
+        ico = self._taskbar_ico_path()
+        if ico:
+            try:
+                self.iconbitmap(ico)
+            except Exception:
+                pass
 
     def _build_ui(self):
         pad_x = 20
@@ -721,6 +753,14 @@ def _wait_theme_ready(retries=12, delay=0.4):
 
 
 def _run():
+    if sys.platform == "win32":
+        # Gorev cubugunda dogru ikon ve gruplama icin acik AppUserModelID
+        try:
+            import ctypes
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
+                "VolatileShop.VSDosyaDonusturucu")
+        except Exception:
+            pass
     _cleanup_old_update()
     _wait_theme_ready()
     # Sağ tık menüsü / kısayol ile gelen dosya yolları
