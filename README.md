@@ -3,6 +3,9 @@
 Masaüstünde eklenti gibi çalışan, hafif ve minik bir dosya dönüştürücü.
 Devasa pencere yok: dosyayı sürükle-bırak, hedef formatı seç, dönüştür. Bitti.
 
+v1.5 ile arayüz baştan tasarlandı: yuvarlak köşeli sürükle-bırak alanı,
+dosya kartları (✕ ile tek tek çıkarma), modern koyu tema (CustomTkinter).
+
 ## Özellikler
 
 - 🪟 Küçük pencere (sürükle-bırak destekli), sistem tepsisinde bilinmez
@@ -82,4 +85,5 @@ git push origin v1.0.0
 - [x] v1.2 — Uygulama içi güncelleme: kontrol + indir + kendi kendini kurma
 - [x] v1.3 — Geniş format desteği: ofis aileleri arası dönüşüm, epub/html/ico/tif/gif, PDF→txt
 - [x] v1.4 — Çoklu görseli tek PDF'te birleştirme + tkdnd çökme düzeltmesi
+- [x] v1.5 — Tam arayüz yeniden tasarımı (CustomTkinter) + güvenlik sağlamlaştırması (dosya aktarım limiti, güncelleme boyut doğrulaması)
 - [ ] Windows 11 modern sağ tık menüsü — doğal (native) IExplorerCommand kabuk eklentisi gerektirir, ayrı proje ölçeğinde

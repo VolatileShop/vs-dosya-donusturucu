@@ -8,6 +8,8 @@ import core  # noqa: E402
 
 tmp = os.path.join(os.environ.get("TEMP", "."), "vs_merge")
 os.makedirs(tmp, exist_ok=True)
+for f in os.listdir(tmp):  # onceki calismalarin ciktilarini temizle
+    os.remove(os.path.join(tmp, f))
 
 from PIL import Image  # noqa: E402
 paths = []
