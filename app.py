@@ -24,7 +24,7 @@ except Exception:
 
 APP_NAME = "VS Dönüştürücü"
 APP_TITLE = "VS Dosya Dönüştürücü"
-APP_VERSION = "1.5"
+APP_VERSION = "1.5.1"
 
 # Tek-örnek: bu port üzerinden ikinci başlatmalar dosyaları aktarır
 INSTANCE_PORT = 47631
@@ -47,6 +47,9 @@ COL_WARN = "#ffb454"
 COL_TEXT = "#eef0f6"
 COL_MUTED = "#8b93a7"
 COL_BORDER = "#262d3d"
+COL_GO_ON = "#7c5cff"
+COL_GO_ON_HOVER = "#9478ff"
+COL_GO_OFF = "#232a3c"
 
 IMG_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff", ".gif"}
 
@@ -164,14 +167,37 @@ def _newer(a, b):
     return na > nb
 
 
+def _latest_tag_html():
+    """API limiti dolunca yedek: releases/latest yönlendirmesinden sürüm."""
+    import urllib.request
+    url = f"https://github.com/{REPO}/releases/latest"
+    req = urllib.request.Request(
+        url, headers={"User-Agent": "VS-Dosya-Donusturucu"})
+    with urllib.request.urlopen(req, timeout=10) as r:
+        final = r.geturl()
+    if "/tag/" in final:
+        return final.rsplit("/tag/", 1)[1].lstrip("v")
+    return None
+
+
 def _check_update():
     """Yeni sürüm varsa (sürüm, url, beklenen boyut) döner, yoksa None."""
     import urllib.request
     url = f"https://api.github.com/repos/{REPO}/releases/latest"
     req = urllib.request.Request(
         url, headers={"User-Agent": "VS-Dosya-Donusturucu"})
-    with urllib.request.urlopen(req, timeout=10) as r:
-        data = json.loads(r.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            data = json.loads(r.read().decode("utf-8"))
+    except Exception:
+        # API hiz limiti (403) vb. -> HTML yonlendirmesiyle dene
+        tag = _latest_tag_html()
+        if not tag:
+            raise
+        if _newer(tag, APP_VERSION):
+            dl = f"https://github.com/{REPO}/releases/latest/download/{ASSET}"
+            return tag, dl, None
+        return None
     tag = data.get("tag_name", "").lstrip("v")
     if not (tag and _newer(tag, APP_VERSION)):
         return None
@@ -203,6 +229,7 @@ class App(ctk.CTk):
         self.title(f"{APP_TITLE} v{APP_VERSION}")
         self.configure(fg_color=COL_BG)
         self.resizable(False, False)
+        self._set_window_icon()
 
         self.files: list[str] = []
         self._busy = False
@@ -222,6 +249,19 @@ class App(ctk.CTk):
         self._center()
 
     # ------------------------------------------------------------- yerleşim
+
+    def _set_window_icon(self):
+        """Pencere + görev çubuğu ikonu (paketlenmiş logo)."""
+        if getattr(sys, "frozen", False):
+            icon = os.path.join(sys._MEIPASS, "assets", "logo.ico")
+        else:
+            icon = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                "assets", "logo.ico")
+        if os.path.isfile(icon):
+            try:
+                self.after(200, lambda p=icon: self.iconbitmap(p))
+            except Exception:
+                pass
 
     def _build_ui(self):
         pad_x = 20
@@ -291,9 +331,9 @@ class App(ctk.CTk):
         # Dönüştür düğmesi
         self.go = ctk.CTkButton(
             self, text="DÖNÜŞTÜR   ⚡", command=self._start, height=46,
-            corner_radius=14, fg_color=COL_ACCENT,
-            hover_color=COL_ACCENT_HOVER, font=(None, 15, "bold"),
-            state="disabled", text_color_disabled="#71767f")
+            corner_radius=14, fg_color=COL_GO_OFF, text_color=COL_MUTED,
+            hover_color=COL_GO_OFF, font=(None, 15, "bold"),
+            state="disabled")
         self.go.pack(fill="x", padx=pad_x, pady=(10, 4))
 
         # İlerleme çubuğu (gizli)
@@ -399,12 +439,12 @@ class App(ctk.CTk):
                                  state="readonly" if targets else "disabled")
             if targets:
                 self.combo.set(targets[0])
-            self.go.configure(state="normal" if ok and targets else "disabled")
+            self._set_go(ok and bool(targets))
         else:
             self.file_area.pack_forget()
             self.combo.configure(values=["-"], state="disabled")
             self.combo.set("-")
-            self.go.configure(state="disabled")
+            self._set_go(False)
         self._refresh_status()
 
     def _refresh_status(self):
@@ -426,6 +466,17 @@ class App(ctk.CTk):
     def _log(self, msg, color=COL_MUTED):
         self.status.configure(text=msg, text_color=color)
 
+    def _set_go(self, enabled, text="DÖNÜŞTÜR   ⚡"):
+        """Dönüştür düğmesinin okunur açık/kapalı görünümü."""
+        if enabled:
+            self.go.configure(state="normal", text=text,
+                              fg_color=COL_GO_ON, hover_color=COL_GO_ON_HOVER,
+                              text_color="#ffffff")
+        else:
+            self.go.configure(state="disabled", text=text,
+                              fg_color=COL_GO_OFF, hover_color=COL_GO_OFF,
+                              text_color=COL_MUTED)
+
     # ------------------------------------------------------------- dönüşüm
 
     def _start(self):
@@ -435,7 +486,7 @@ class App(ctk.CTk):
         if not target or target == "-":
             return
         self._busy = True
-        self.go.configure(state="disabled", text="DÖNÜŞTÜRÜLÜYOR…")
+        self._set_go(False, "DÖNÜŞTÜRÜLÜYOR…")
         threading.Thread(target=self._worker, args=(target,),
                          daemon=True).start()
 
@@ -489,7 +540,7 @@ class App(ctk.CTk):
 
     def _done_ui(self, summary, all_ok, out_dir, outputs):
         self._busy = False
-        self.go.configure(state="normal", text="DÖNÜŞTÜR   ⚡")
+        self._set_go(True)
         self._log(summary, COL_SUCCESS if all_ok else COL_WARN)
         self.last_dir = out_dir
         if all_ok and len(outputs) == 1:
@@ -612,6 +663,21 @@ class App(ctk.CTk):
 
 
 def main():
+    # Antivirüsler self-update sonrası ilk açılışta yeni açılan geçici
+    # klasördeki dosyaları bazen kilitliyor (tkdnd dll'i, tema json'u...).
+    # Bu durumda uygulamayı sessizce bir kez yeniden başlatıyoruz.
+    try:
+        _run()
+    except FileNotFoundError:
+        exe = _exe_path()
+        if exe and not os.environ.get("VS_RETRIED"):
+            env = dict(os.environ, VS_RETRIED="1")
+            subprocess.Popen([exe], env=env)
+            return
+        raise
+
+
+def _run():
     _cleanup_old_update()
     # Sağ tık menüsü / kısayol ile gelen dosya yolları
     files = [p.strip('"') for p in sys.argv[1:] if os.path.isfile(p)]

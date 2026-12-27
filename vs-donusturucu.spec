@@ -5,7 +5,7 @@ a = Analysis(
     ['app.py'],
     pathex=[],
     binaries=[],
-    datas=[],
+    datas=[('assets/logo.ico', 'assets')],
     hiddenimports=[
         'tkinterdnd2',
         'win32com.client',
@@ -33,5 +33,5 @@ exe = EXE(
     strip=False,
     upx=False,
     console=False,
-    icon=None,
+    icon='assets/logo.ico',
 )
