@@ -12,7 +12,9 @@ Devasa pencere yok: dosyayı sürükle-bırak, hedef formatı seç, dönüştür
 - 🖼️ **Görseller** (`png`, `jpg`, `webp`, `bmp`, `tif`, `gif`) → `pdf`, `jpg`, `png`, `webp`, `bmp`, `tif`, `gif`, `ico`
 - 📄 **PDF** → `png`, `jpg` (sayfa sayfa) veya `txt` (metin çıkarma)
 - 📝 `md` → `pdf`
+- 🖼️🖼️ **Çoklu görsel → tek PDF**: Birden fazla görsel seçip hedefi `pdf` yaparsan hepsi tek çok sayfalı PDF'te birleşir
 - ✅ Çoklu dosya desteği, tek örnek çalışma, uygulama içi otomatik güncelleme
+- 🛡️ Sağlamlık: sürükle-bırak kütüphanesi ilk açılışta yüklenemezse (antivirüs ilk tarama kilidi) uygulama çökmez, dosya seç ile devam eder
 - 📦 Çıktı kaynak dosyanın yanına kaydedilir; çakışırsa `ad (1).ext` üretir
 - 🔓 Tamamı ücretsiz motorlar: LibreOffice + Pillow + PyMuPDF (Ofis kuruluysa PDF için önce o kullanılır)
 
@@ -79,4 +81,5 @@ git push origin v1.0.0
 - [x] v1.1 — Sağ tık menüsü entegrasyonu + tek örnek (pencereye dosya aktarımı)
 - [x] v1.2 — Uygulama içi güncelleme: kontrol + indir + kendi kendini kurma
 - [x] v1.3 — Geniş format desteği: ofis aileleri arası dönüşüm, epub/html/ico/tif/gif, PDF→txt
-- [ ] Sağ tık menüsünü Windows 11 ana menüsüne taşıma (paketlenmiş verb)
+- [x] v1.4 — Çoklu görseli tek PDF'te birleştirme + tkdnd çökme düzeltmesi
+- [ ] Windows 11 modern sağ tık menüsü — doğal (native) IExplorerCommand kabuk eklentisi gerektirir, ayrı proje ölçeğinde

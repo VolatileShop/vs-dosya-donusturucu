@@ -28,7 +28,7 @@ ACCENT = "#7c5cff"
 GREEN = "#3fb96f"
 
 APP_NAME = "VS Dosya Dönüştürücü"
-APP_VERSION = "1.3"
+APP_VERSION = "1.4"
 
 # Tek-örnek: bu port üzerinden ikinci başlatmalar dosyaları aktarır
 INSTANCE_PORT = 47631
@@ -141,7 +141,13 @@ def _listen(app, srv):
 
 class App(RootBase):
     def __init__(self, files=None):
-        super().__init__()
+        try:
+            super().__init__()
+        except Exception:
+            # tkdnd bu oturumda yüklenemedi (genelde antivirüs ilk tarama
+            # kilidi) -> sürükle-bıraksız devam et, çökme
+            global DND_OK
+            DND_OK = False
         self.title(f"{APP_NAME} v{APP_VERSION}")
         self.configure(bg=BG)
         self.resizable(False, False)
@@ -263,7 +269,15 @@ class App(RootBase):
             if targets:
                 self.combo.set(targets[0])
             self.go.config(state="normal" if ok and targets else "disabled")
-            self.status.config(text=f"{len(self.files)} dosya hazır", fg=FG)
+            note = ""
+            img_exts = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif",
+                        ".tiff", ".gif"}
+            if (len(self.files) > 1 and all(
+                    os.path.splitext(f)[1].lower() in img_exts
+                    for f in self.files)):
+                note = " • hedef PDF seçersen tek dosyada birleşir"
+            self.status.config(text=f"{len(self.files)} dosya hazır{note}",
+                               fg=FG)
         else:
             self.combo.config(state="disabled", values=[])
             self.combo.set("")
@@ -295,6 +309,32 @@ class App(RootBase):
         done = failed = 0
         last_out_dir = None
         outputs: list[str] = []
+
+        # Tüm seçim görselse ve hedef pdf ise: tek çok sayfalı PDF birleştir
+        img_exts = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif",
+                    ".tiff", ".gif"}
+        all_images = bool(self.files) and all(
+            os.path.splitext(f)[1].lower() in img_exts for f in self.files)
+        if target == "pdf" and all_images and len(self.files) > 1:
+            n = len(self.files)
+            self.after(0, self._log,
+                       f"⏳ {n} görsel tek PDF'te birleştiriliyor…", FG)
+            try:
+                out = core.images_to_single_pdf(self.files)
+                outputs = [out]
+                done = n
+                last_out_dir = os.path.dirname(out)
+                self.after(0, self._log, f"✓ {n} görsel birleşti", GREEN)
+            except Exception as e:
+                failed = n
+                self.after(0, self._log, f"✗ Birleştirme hatası: {e}",
+                           "#e5484d")
+            summary = (f"✓ {n} görsel tek PDF'te birleştirildi" if not failed
+                       else f"✗ Birleştirme başarısız")
+            self.after(0, self._done_ui, summary, not failed, last_out_dir,
+                       outputs)
+            return
+
         for f in self.files:
             name = os.path.basename(f)
             self.after(0, self._log, f"⏳ {name}", FG)

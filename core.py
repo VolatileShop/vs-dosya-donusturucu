@@ -243,6 +243,31 @@ def pdf_to_images(src: str, target: str) -> list[str]:
     return outs
 
 
+def images_to_single_pdf(paths: list[str]) -> str:
+    """Birden fazla görseli tek çok sayfalı PDF'te birleştirir."""
+    from PIL import Image
+    pages = []
+    for p in paths:
+        img = Image.open(p)
+        if img.mode in ("RGBA", "LA", "P"):
+            img = img.convert("RGBA")
+            bg = Image.new("RGB", img.size, (255, 255, 255))
+            bg.paste(img, mask=img.split()[-1])
+            img = bg
+        elif img.mode != "RGB":
+            img = img.convert("RGB")
+        pages.append(img)
+    first = os.path.splitext(paths[0])[0]
+    cand = first + " birlesik.pdf"
+    i = 1
+    while os.path.exists(cand):
+        cand = f"{first} birlesik ({i}).pdf"
+        i += 1
+    pages[0].save(cand, "PDF", resolution=100.0, save_all=True,
+                  append_images=pages[1:])
+    return cand
+
+
 def pdf_to_text(src: str) -> str:
     doc = fitz.open(src)
     try:
