@@ -28,10 +28,60 @@ ACCENT = "#7c5cff"
 GREEN = "#3fb96f"
 
 APP_NAME = "VS Dosya Dönüştürücü"
-APP_VERSION = "1.1"
+APP_VERSION = "1.2"
 
 # Tek-örnek: bu port üzerinden ikinci başlatmalar dosyaları aktarır
 INSTANCE_PORT = 47631
+
+REPO = "VolatileShop/vs-dosya-donusturucu"
+ASSET = "VS.Dosya.Donusturucu.exe"
+
+
+def _exe_path():
+    """Kurulu exe'nin yolu (derlenmemiş modda None)."""
+    if getattr(sys, "frozen", False):
+        return os.path.abspath(sys.executable)
+    return None
+
+
+def _cleanup_old_update():
+    """Kendini güncellerken kalan .eski dosyasını siler."""
+    exe = _exe_path()
+    if exe:
+        try:
+            os.remove(exe + ".eski")
+        except OSError:
+            pass
+
+
+def _newer(a, b):
+    """'1.2.0' > '1.2' gibi kıyas (uzunluk farklıysa sıfırlarla tamamlar)."""
+    def nums(v):
+        return [int(p) for p in v.split(".") if p.isdigit()]
+    try:
+        na, nb = nums(a), nums(b)
+    except ValueError:
+        return False
+    n = max(len(na), len(nb))
+    na += [0] * (n - len(na))
+    nb += [0] * (n - len(nb))
+    return na > nb
+
+
+def _check_update():
+    """Yeni sürüm varsa (sürüm, indirme url) döner, yoksa None."""
+    import json
+    import urllib.request
+    url = f"https://api.github.com/repos/{REPO}/releases/latest"
+    req = urllib.request.Request(
+        url, headers={"User-Agent": "VS-Dosya-Donusturucu"})
+    with urllib.request.urlopen(req, timeout=10) as r:
+        data = json.loads(r.read().decode("utf-8"))
+    tag = data.get("tag_name", "").lstrip("v")
+    if tag and _newer(tag, APP_VERSION):
+        dl = f"https://github.com/{REPO}/releases/latest/download/{ASSET}"
+        return tag, dl
+    return None
 
 
 def _try_bind():
@@ -97,6 +147,8 @@ class App(RootBase):
         self.resizable(False, False)
         self.files: list[str] = []
         self._busy = False
+        self._checking = False
+        self._downloading = False
         self._build_ui()
         if files:
             self._add_files(files)
@@ -107,8 +159,8 @@ class App(RootBase):
     def _build_ui(self):
         pad = {"padx": 14, "pady": (14, 4)}
 
-        header = tk.Label(self, text="⚡ " + APP_NAME, bg=BG, fg=FG,
-                          font=("Segoe UI", 13, "bold"))
+        header = tk.Label(self, text=f"⚡ {APP_NAME} v{APP_VERSION}", bg=BG,
+                          fg=FG, font=("Segoe UI", 13, "bold"))
         header.pack(anchor="w", **pad)
         tk.Label(self, text="Dosyaları buraya sürükle-bırak ya da seç",
                  bg=BG, fg=MUTED, font=("Segoe UI", 9)).pack(anchor="w",
@@ -129,6 +181,8 @@ class App(RootBase):
         self._btn(btnrow, "＋ Dosya Seç", self._pick_files).pack(side="left")
         self._btn(btnrow, "Temizle", self._clear).pack(side="left", padx=6)
         self._btn(btnrow, "Klasörü Aç", self._open_folder).pack(side="left")
+        self._btn(btnrow, "⟳ Güncelleme Kontrol", self._manual_check) \
+            .pack(side="right")
 
         row2 = tk.Frame(self, bg=BG)
         row2.pack(fill="x", padx=14, pady=(8, 0))
@@ -151,6 +205,8 @@ class App(RootBase):
                                bg=BG, fg=MUTED, anchor="w",
                                font=("Segoe UI", 9))
         self.status.pack(fill="x", padx=14, pady=(2, 10))
+
+        self.pbar = ttk.Progressbar(self, mode="determinate")
 
     def _btn(self, parent, text, cmd):
         return tk.Button(parent, text=text, command=cmd, bg=CARD, fg=FG,
@@ -277,8 +333,105 @@ class App(RootBase):
             else:
                 subprocess.Popen(["xdg-open", d])
 
+    # ------------------------------------------------------------ güncelleme
+
+    def _manual_check(self):
+        if self._checking or self._downloading:
+            return
+        self._checking = True
+        self._log("Sürüm kontrol ediliyor…", MUTED)
+
+        def work():
+            try:
+                result = _check_update()
+            except Exception as e:
+                self.after(0, self._check_done, None, e)
+                return
+            self.after(0, self._check_done, result, None)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _check_done(self, result, err):
+        self._checking = False
+        if err:
+            self._log(f"⚠ Sürüm kontrol edilemedi: {err}", "#e0a13d")
+            return
+        if result:
+            tag, dl = result
+            self._log(f"🆕 Yeni sürüm v{tag} mevcut", ACCENT)
+            if messagebox.askyesno(
+                    APP_NAME,
+                    f"Yeni sürüm var: v{tag}\n(şu anki: v{APP_VERSION})\n\n"
+                    "Şimdi indirip kurmak ister misin?", parent=self):
+                self._download_update(dl, tag)
+        else:
+            self._log(f"✓ Güncel sürümdesin (v{APP_VERSION})", GREEN)
+
+    def _download_update(self, url, tag):
+        self._downloading = True
+        self.pbar["value"] = 0
+        self.pbar.pack(fill="x", padx=14, pady=(0, 2), before=self.status)
+        self._log(f"⬇ v{tag} indiriliyor…", FG)
+
+        def hook(count, bs, total):
+            if total > 0:
+                pct = min(100.0, count * bs * 100.0 / total)
+                self.after(0, lambda p=pct: self._set_progress(p))
+
+        def work():
+            import urllib.request
+            try:
+                tmp = _exe_path() + ".yeni" if _exe_path() else \
+                    os.path.join(os.environ["TEMP"], f"{ASSET}.yeni")
+                urllib.request.urlretrieve(url, tmp, reporthook=hook)
+                self.after(0, self._install_update, tmp, tag)
+            except Exception as e:
+                self.after(0, self._download_fail, e)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _set_progress(self, pct):
+        self.pbar["value"] = pct
+
+    def _download_fail(self, e):
+        self._downloading = False
+        self.pbar.pack_forget()
+        self._log(f"✗ İndirme başarısız: {e}", "#e5484d")
+
+    def _install_update(self, tmp, tag):
+        self.pbar.pack_forget()
+        self._downloading = False
+        exe = _exe_path()
+        if not exe:
+            # Derlenmemiş geliştirme modu: tarayıcıda sayfayı aç
+            import webbrowser
+            webbrowser.open(f"https://github.com/{REPO}/releases")
+            self._log("🆕 Geliştirme modundasın, sürümler sayfası açıldı", FG)
+            return
+        eski = exe + ".eski"
+        try:
+            if os.path.exists(eski):
+                os.remove(eski)
+        except OSError:
+            pass
+        try:
+            # Çalışan exe yeniden adlandırılabilir (Windows izin verir)
+            os.rename(exe, eski)
+            os.rename(tmp, exe)
+        except OSError as e:
+            self._log(f"✗ Kurulum başarısız: {e}", "#e5484d")
+            return
+        self._log(f"✓ v{tag} kuruldu", GREEN)
+        if messagebox.askyesno(
+                APP_NAME,
+                f"v{tag} kuruldu!\n\nYeni sürümü başlatmak için "
+                "uygulamayı yeniden başlatıyorum.", parent=self):
+            subprocess.Popen([exe])
+            self.destroy()
+
 
 def main():
+    _cleanup_old_update()
     # Sağ tık menüsü / "Gönder" ile gelen dosya yolları
     files = [p.strip('"') for p in sys.argv[1:] if os.path.isfile(p)]
     srv = _try_bind()
@@ -289,6 +442,8 @@ def main():
         return
     app = App(files)
     threading.Thread(target=_listen, args=(app, srv), daemon=True).start()
+    if os.environ.get("VS_NO_UPDATE_CHECK") != "1":
+        app.after(1500, app._manual_check)
     app.mainloop()
 
 

@@ -35,6 +35,13 @@ pyinstaller --clean vs-donusturucu.spec
 
 Çıktı: `dist\VS Dosya Dönüştürücü.exe`
 
+## Uygulama içi güncelleme
+
+Uygulama açılışta GitHub'daki son Release'i kontrol eder (istediğinizde
+"⟳ Güncelleme Kontrol" düğmesiyle de). Yeni sürüm varsa tek tıkla indirip
+**kendi kendini kurar** ve yeniden başlatmayı önerir. Kontrolü kapatmak için
+ortam değişkeni: `VS_NO_UPDATE_CHECK=1`
+
 ## Sağ tık menüsü entegrasyonu
 
 Uygulamayı sisteme kurar ve her dosyaya sağ tık menüsü ekler:
@@ -65,4 +72,5 @@ git push origin v1.0.0
 
 - [x] v1.0 — Ofis→PDF, görsel dönüşümleri, PDF→görsel, sürükle-bırak, bildirim
 - [x] v1.1 — Sağ tık menüsü entegrasyonu + tek örnek (pencereye dosya aktarımı)
-- [ ] Otomatik güncelleme kontrolü (uygulama içi)
+- [x] v1.2 — Uygulama içi güncelleme: kontrol + indir + kendi kendini kurma
+- [ ] Sağ tık menüsünü Windows 11 ana menüsüne taşıma (paketlenmiş verb)
