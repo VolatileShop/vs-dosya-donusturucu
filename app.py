@@ -28,17 +28,78 @@ ACCENT = "#7c5cff"
 GREEN = "#3fb96f"
 
 APP_NAME = "VS Dosya Dönüştürücü"
+APP_VERSION = "1.1"
+
+# Tek-örnek: bu port üzerinden ikinci başlatmalar dosyaları aktarır
+INSTANCE_PORT = 47631
+
+
+def _try_bind():
+    """İlk örnek dinleme soketini açar, açamazsa None döner."""
+    import socket
+    srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    if sys.platform == "win32":
+        # Windows'ta SO_REUSEADDR ikinci bir bind'e izin verir; exclusive kullan
+        srv.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+    try:
+        srv.bind(("127.0.0.1", INSTANCE_PORT))
+        srv.listen(4)
+        return srv
+    except OSError:
+        srv.close()
+        return None
+
+
+def _forward(paths):
+    """Çalışan örneğe dosya yollarını iletir."""
+    import json
+    import socket
+    try:
+        with socket.create_connection(("127.0.0.1", INSTANCE_PORT),
+                                      timeout=2) as s:
+            s.sendall(json.dumps(paths).encode("utf-8"))
+        return True
+    except OSError:
+        return False
+
+
+def _listen(app, srv):
+    """Gelen dosya aktarımlarını dinler (arka plan thread'i)."""
+    import json
+    while True:
+        try:
+            conn, _ = srv.accept()
+            data = b""
+            while True:
+                chunk = conn.recv(65536)
+                if not chunk:
+                    break
+                data += chunk
+            conn.close()
+            paths = json.loads(data.decode("utf-8"))
+
+            def _add():
+                app._add_files(paths)
+                app.deiconify()
+                app.lift()
+                app.focus_force()
+
+            app.after(0, _add)
+        except Exception:
+            continue
 
 
 class App(RootBase):
-    def __init__(self):
+    def __init__(self, files=None):
         super().__init__()
-        self.title(APP_NAME)
+        self.title(f"{APP_NAME} v{APP_VERSION}")
         self.configure(bg=BG)
         self.resizable(False, False)
         self.files: list[str] = []
         self._busy = False
         self._build_ui()
+        if files:
+            self._add_files(files)
         self._center()
 
     # ---------------------------------------------------------------- UI
@@ -218,7 +279,16 @@ class App(RootBase):
 
 
 def main():
-    app = App()
+    # Sağ tık menüsü / "Gönder" ile gelen dosya yolları
+    files = [p.strip('"') for p in sys.argv[1:] if os.path.isfile(p)]
+    srv = _try_bind()
+    if srv is None:
+        # Zaten çalışıyor: dosyaları oraya ilet ve çık
+        if files:
+            _forward(files)
+        return
+    app = App(files)
+    threading.Thread(target=_listen, args=(app, srv), daemon=True).start()
     app.mainloop()
 
 

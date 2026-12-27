@@ -35,6 +35,22 @@ pyinstaller --clean vs-donusturucu.spec
 
 Çıktı: `dist\VS Dosya Dönüştürücü.exe`
 
+## Sağ tık menüsü entegrasyonu
+
+Uygulamayı sisteme kurar ve her dosyaya sağ tık menüsü ekler:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\kurulum.ps1
+```
+
+- Yerelde `dist` altında derleme varsa onu kurar, yoksa GitHub'daki son Release exe'sini indirir
+- Kurulum kullanıcı düzeyindedir, yönetici izni gerekmez
+- Kaldırmak için: `powershell -ExecutionPolicy Bypass -File scripts\kaldir.ps1`
+- Windows 11'de sağ tık menüsünde **"Daha fazla seçenek göster"** (veya Shift+F10) altında görünür
+
+Ayrıca uygulama tek örnek çalışır: uygulama açıkken sağ tıkla başka dosya
+gönderirsen yeni pencere açılmaz, dosyalar mevcut pencereye eklenir.
+
 ## Otomatik yayın (GitHub Actions)
 
 `main` dalına push → Actions derler → `Releases` altında güncel `.exe` hazır.
@@ -48,5 +64,5 @@ git push origin v1.0.0
 ## Yol haritası
 
 - [x] v1.0 — Ofis→PDF, görsel dönüşümleri, PDF→görsel, sürükle-bırak, bildirim
-- [ ] Sağ tık "Gönder → VS Dönüştürücü" kabuk entegrasyonu
+- [x] v1.1 — Sağ tık menüsü entegrasyonu + tek örnek (pencereye dosya aktarımı)
 - [ ] Otomatik güncelleme kontrolü (uygulama içi)
