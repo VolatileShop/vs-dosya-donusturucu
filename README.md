@@ -6,13 +6,18 @@ Devasa pencere yok: dosyayı sürükle-bırak, hedef formatı seç, dönüştür
 ## Özellikler
 
 - 🪟 Küçük pencere (sürükle-bırak destekli), sistem tepsisinde bilinmez
-- 📊 Ofis formatları → PDF: `pptx`, `ppt`, `docx`, `doc`, `xlsx`, `xls`, `odt`, `ods`, `odp`
-  - Motor sırası: MS Office (varsa) → LibreOffice (varsa) → açıklayıcı hata
-- 🖼️ Görseller: `png`, `jpg`, `jpeg`, `webp`, `bmp`, `tiff` → `pdf`, `jpg`, `png`, `webp`
-- 📄 PDF → Görsel: her sayfa ayrı `png` / `jpg`
-- 📝 Metin: `txt` → `pdf`
-- ✅ Çoklu dosya desteği, bitenler için Windows bildirimi
-- 📦 Çıktı, kaynak dosyanın yanına kaydedilir
+- 📊 **Word ailesi** (`docx`, `doc`, `odt`, `rtf`, `txt`) → `pdf`, `docx`, `odt`, `txt`, `html`, `epub`, `rtf`
+- 📈 **Excel ailesi** (`xlsx`, `xls`, `ods`, `csv`) → `pdf`, `xlsx`, `ods`, `csv`, `html`
+- 📽️ **PowerPoint ailesi** (`pptx`, `ppt`, `odp`) → `pdf`, `pptx`, `odp`, `png`, `html`
+- 🖼️ **Görseller** (`png`, `jpg`, `webp`, `bmp`, `tif`, `gif`) → `pdf`, `jpg`, `png`, `webp`, `bmp`, `tif`, `gif`, `ico`
+- 📄 **PDF** → `png`, `jpg` (sayfa sayfa) veya `txt` (metin çıkarma)
+- 📝 `md` → `pdf`
+- ✅ Çoklu dosya desteği, tek örnek çalışma, uygulama içi otomatik güncelleme
+- 📦 Çıktı kaynak dosyanın yanına kaydedilir; çakışırsa `ad (1).ext` üretir
+- 🔓 Tamamı ücretsiz motorlar: LibreOffice + Pillow + PyMuPDF (Ofis kuruluysa PDF için önce o kullanılır)
+
+> Not: Kaynakla aynı hedef format listeden otomatik çıkarılır; `.md` için
+> LibreOffice okuyamadığından yalnızca `pdf` sunulur.
 
 ## Kurulum (geliştirici)
 
@@ -73,4 +78,5 @@ git push origin v1.0.0
 - [x] v1.0 — Ofis→PDF, görsel dönüşümleri, PDF→görsel, sürükle-bırak, bildirim
 - [x] v1.1 — Sağ tık menüsü entegrasyonu + tek örnek (pencereye dosya aktarımı)
 - [x] v1.2 — Uygulama içi güncelleme: kontrol + indir + kendi kendini kurma
+- [x] v1.3 — Geniş format desteği: ofis aileleri arası dönüşüm, epub/html/ico/tif/gif, PDF→txt
 - [ ] Sağ tık menüsünü Windows 11 ana menüsüne taşıma (paketlenmiş verb)

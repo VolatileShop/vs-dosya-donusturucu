@@ -10,8 +10,10 @@ Motorlar:
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import traceback
 
 try:
@@ -20,29 +22,52 @@ except ImportError:  # eski PyMuPDF
     import fitz
 
 OFFICE_TARGETS = {"pdf"}
-IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff"}
-IMAGE_TARGETS = {"jpg", "png", "webp", "pdf"}
-OFFICE_EXTS = {".pptx", ".ppt", ".docx", ".doc", ".xlsx", ".xls",
-               ".odt", ".ods", ".odp", ".rtf"}
+IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff",
+              ".gif"}
+IMAGE_TARGETS = ["pdf", "jpg", "png", "webp", "bmp", "tif", "gif", "ico"]
+
+# Ofis aileleri ve LibreOffice'in ücretsiz dönüştürebildiği hedefler
+WRITER_EXTS = {".doc", ".docx", ".odt", ".rtf"}
+CALC_EXTS = {".xls", ".xlsx", ".ods", ".csv"}
+PRES_EXTS = {".ppt", ".pptx", ".odp"}
+OFFICE_EXTS = WRITER_EXTS | CALC_EXTS | PRES_EXTS
+
+WRITER_TARGETS = ["pdf", "docx", "odt", "txt", "html", "epub", "rtf"]
+CALC_TARGETS = ["pdf", "xlsx", "ods", "csv", "html"]
+PRES_TARGETS = ["pdf", "pptx", "odp", "png", "html"]
+ALL_OFFICE_TARGETS = set(WRITER_TARGETS + CALC_TARGETS + PRES_TARGETS)
+
 PDF_TARGETS = {"png", "jpg"}
-TEXT_EXTS = {".txt", ".log", ".csv", ".md"}
+TEXT_EXTS = {".txt", ".log", ".md"}
 TEXT_TARGETS = {"pdf"}
 
 SUPPORTED = (OFFICE_EXTS, IMAGE_EXTS, TEXT_EXTS)
 
 
 def targets_for(ext: str) -> list[str]:
-    """Bir uzantı için uygun hedef format listesi."""
+    """Bir uzantı için uygun hedef format listesi (kaynağın kendisi hariç)."""
     ext = ext.lower()
-    if ext in OFFICE_EXTS:
-        return ["pdf"]
-    if ext in IMAGE_EXTS:
-        return ["pdf", "jpg", "png", "webp"]
-    if ext == ".pdf":
-        return ["png", "jpg"]
-    if ext in TEXT_EXTS:
-        return ["pdf"]
-    return []
+    if ext in WRITER_EXTS:
+        targets = WRITER_TARGETS
+    elif ext in CALC_EXTS:
+        targets = CALC_TARGETS
+    elif ext in PRES_EXTS:
+        targets = PRES_TARGETS
+    elif ext in IMAGE_EXTS:
+        targets = IMAGE_TARGETS
+    elif ext == ".pdf":
+        targets = ["png", "jpg", "txt"]
+    elif ext in TEXT_EXTS:
+        # LibreOffice .md okuyamaz; metin dosyaları Writer hedeflerine gider
+        targets = ["pdf"] if ext == ".md" else WRITER_TARGETS
+    else:
+        return []
+    own = ext.lstrip(".")
+    if own == "jpeg":
+        own = "jpg"
+    elif own == "tiff":
+        own = "tif"
+    return [t for t in targets if t != own]
 
 
 class ConversionError(Exception):
@@ -106,23 +131,48 @@ def _office_com_convert(src: str, dst: str) -> None:
             app.Quit()
 
 
-def _libreoffice_convert(src: str, dst_dir: str) -> str:
-    """LibreOffice headless ile PDF'e çevirir, çıktı yolunu döner."""
+def _dedupe(path: str, src: str) -> str:
+    """Hedef kaynak dosyanın kendisiyse 'ad (1).ext' gibi yeni ad üret."""
+    if os.path.abspath(path) != os.path.abspath(src):
+        return path
+    base, ext = os.path.splitext(path)
+    i = 1
+    while os.path.exists(f"{base} ({i}){ext}"):
+        i += 1
+    return f"{base} ({i}){ext}"
+
+
+def _libreoffice_run(src: str, target: str) -> str:
+    """LibreOffice headless ile herhangi bir hedefe çevirir."""
     soffice = _find_soffice()
     if not soffice:
         raise ConversionError(
             "Ofis motoru bulunamadı. MS Office ya da LibreOffice kurulu değil.\n"
             "LibreOffice kurmak için: winget install TheDocumentFoundation.LibreOffice"
         )
-    cmd = [soffice, "--headless", "--norestore", "--convert-to", "pdf",
-           "--outdir", dst_dir, os.path.abspath(src)]
-    r = subprocess.run(cmd, capture_output=True, timeout=180,
-                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    out = os.path.splitext(src)[0] + ".pdf"
-    if r.returncode != 0 or not os.path.isfile(out):
-        err = r.stderr.decode("utf-8", "replace").strip()
-        raise ConversionError(f"LibreOffice dönüşümü başarısız: {err or r.returncode}")
-    return out
+    filters = {
+        "txt": "txt:Text (encoded):UTF8",
+        "csv": "csv:Text - txt - csv (StarCalc):44,34,76",
+    }
+    # Önce geçici klasöre çevir; kaynakla ad çakışırsa ezmeyelim
+    tmpdir = tempfile.mkdtemp(prefix="vs_lo_")
+    try:
+        cmd = [soffice, "--headless", "--norestore",
+               "--convert-to", filters.get(target, target),
+               "--outdir", tmpdir, os.path.abspath(src)]
+        r = subprocess.run(cmd, capture_output=True, timeout=180,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        name = os.path.splitext(os.path.basename(src))[0] + "." + target
+        out_tmp = os.path.join(tmpdir, name)
+        if r.returncode != 0 or not os.path.isfile(out_tmp):
+            err = r.stderr.decode("utf-8", "replace").strip()
+            raise ConversionError(
+                f"LibreOffice '{target}' dönüşümü başarısız: {err or r.returncode}")
+        out = _dedupe(os.path.splitext(src)[0] + "." + target, src)
+        shutil.move(out_tmp, out)
+        return out
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
 
 
 def office_to_pdf(src: str) -> str:
@@ -139,7 +189,7 @@ def office_to_pdf(src: str) -> str:
     except Exception:
         # COM başarısız oldu (Office kurulu ama hata verdi) -> LibreOffice
         pass
-    return _libreoffice_convert(src, os.path.dirname(os.path.abspath(src)))
+    return _libreoffice_run(src, "pdf")
 
 
 # ------------------------------------------------------------ görsel motoru
@@ -149,8 +199,8 @@ def image_convert(src: str, target: str) -> str:
     target = target.lower()
     base = os.path.splitext(src)[0]
     img = Image.open(src)
-    # JPEG/PDF alfa kanalını sevmez
-    if img.mode in ("RGBA", "LA", "P") and target in ("jpg", "pdf"):
+    # JPEG/PDF/BMP alfa kanalını sevmez
+    if img.mode in ("RGBA", "LA", "P") and target in ("jpg", "pdf", "bmp"):
         img = img.convert("RGBA")
         bg = Image.new("RGB", img.size, (255, 255, 255))
         bg.paste(img, mask=img.split()[-1])
@@ -158,12 +208,17 @@ def image_convert(src: str, target: str) -> str:
     elif img.mode == "P":
         img = img.convert("RGB")
     if target == "pdf":
-        dst = base + ".pdf"
+        dst = _dedupe(base + ".pdf", src)
         img.save(dst, "PDF", resolution=100.0)
     else:
-        dst = f"{base}.{target}"
+        dst = _dedupe(f"{base}.{target}", src)
         if target == "jpg":
             img.save(dst, "JPEG", quality=92)
+        elif target == "ico":
+            img.save(dst, "ICO", sizes=[(256, 256), (64, 64), (32, 32),
+                                        (16, 16)])
+        elif target == "gif" and img.mode in ("RGBA", "RGB"):
+            img.convert("P", palette=Image.ADAPTIVE, colors=256).save(dst)
         else:
             img.save(dst)
     return dst
@@ -188,6 +243,18 @@ def pdf_to_images(src: str, target: str) -> list[str]:
     return outs
 
 
+def pdf_to_text(src: str) -> str:
+    doc = fitz.open(src)
+    try:
+        text = "\n\n".join(page.get_text() for page in doc)
+    finally:
+        doc.close()
+    dst = _dedupe(os.path.splitext(src)[0] + ".txt", src)
+    with open(dst, "w", encoding="utf-8") as fh:
+        fh.write(text)
+    return dst
+
+
 _FONT_CANDIDATES = [r"C:\Windows\Fonts\arial.ttf", r"C:\Windows\Fonts\times.ttf"]
 
 
@@ -199,7 +266,7 @@ def _pick_font() -> str | None:
 
 
 def text_to_pdf(src: str) -> str:
-    dst = os.path.splitext(src)[0] + ".pdf"
+    dst = _dedupe(os.path.splitext(src)[0] + ".pdf", src)
     with open(src, "r", encoding="utf-8", errors="replace") as fh:
         lines = fh.read().splitlines()
 
@@ -245,12 +312,20 @@ def convert(src: str, target: str) -> list[str]:
     target = target.lower()
     if ext == ".pdf" and target in PDF_TARGETS:
         return pdf_to_images(src, target)
-    if ext in OFFICE_EXTS and target == "pdf":
-        return [office_to_pdf(src)]
+    if ext == ".pdf" and target == "txt":
+        return [pdf_to_text(src)]
+    if ext in OFFICE_EXTS:
+        if target == "pdf":
+            return [office_to_pdf(src)]
+        if target in ALL_OFFICE_TARGETS or target == "png":
+            return [_libreoffice_run(src, target)]
     if ext in IMAGE_EXTS and target in IMAGE_TARGETS:
         return [image_convert(src, target)]
     if ext in TEXT_EXTS and target == "pdf":
         return [text_to_pdf(src)]
+    if ext in TEXT_EXTS:
+        # txt/md -> docx, odt, html, epub... LibreOffice ile
+        return [_libreoffice_run(src, target)]
     raise ConversionError(f"'{ext}' → '{target}' dönüşümü desteklenmiyor.")
 
 

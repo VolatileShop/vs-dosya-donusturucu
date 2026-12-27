@@ -28,7 +28,7 @@ ACCENT = "#7c5cff"
 GREEN = "#3fb96f"
 
 APP_NAME = "VS Dosya Dönüştürücü"
-APP_VERSION = "1.2"
+APP_VERSION = "1.3"
 
 # Tek-örnek: bu port üzerinden ikinci başlatmalar dosyaları aktarır
 INSTANCE_PORT = 47631
