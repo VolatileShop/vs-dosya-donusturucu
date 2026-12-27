@@ -21,13 +21,17 @@ def check(name, path):
         ok_all = False
 
 
-# ---- hedef listeleri
-assert core.targets_for(".pptx") == ["pdf", "odp", "png", "html"]
-assert core.targets_for(".docx") == ["pdf", "odt", "txt", "html", "epub", "rtf"]
-assert core.targets_for(".xlsx") == ["pdf", "ods", "csv", "html"]
-assert core.targets_for(".jpg") == ["pdf", "png", "webp", "bmp", "tif",
-                                    "gif", "ico"]
-assert core.targets_for(".pdf") == ["png", "jpg", "txt"]
+# ---- hedef listeleri (v1.6 genis listeler)
+assert core.targets_for(".pptx") == ["pdf", "ppt", "odp", "fodp", "html",
+                                     "svg", "png", "jpg", "gif", "bmp", "tif"]
+assert core.targets_for(".docx") == ["pdf", "doc", "odt", "fodt", "txt",
+                                     "html", "epub", "rtf"]
+assert core.targets_for(".xlsx") == ["pdf", "xls", "ods", "fods", "csv",
+                                     "html"]
+assert core.targets_for(".jpg") == ["pdf", "png", "webp", "avif", "bmp",
+                                    "tif", "gif", "tga", "ppm", "ico",
+                                    "icns"]
+assert core.targets_for(".pdf") == ["png", "jpg", "svg", "txt"]
 assert core.targets_for(".md") == ["pdf"]
 print("OK  hedef listeleri")
 

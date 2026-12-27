@@ -24,7 +24,8 @@ except ImportError:  # eski PyMuPDF
 OFFICE_TARGETS = {"pdf"}
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff",
               ".gif"}
-IMAGE_TARGETS = ["pdf", "jpg", "png", "webp", "bmp", "tif", "gif", "ico"]
+IMAGE_TARGETS = ["pdf", "jpg", "png", "webp", "avif", "bmp", "tif", "gif",
+                 "tga", "ppm", "ico", "icns"]
 
 # Ofis aileleri ve LibreOffice'in ücretsiz dönüştürebildiği hedefler
 WRITER_EXTS = {".doc", ".docx", ".odt", ".rtf"}
@@ -32,10 +33,15 @@ CALC_EXTS = {".xls", ".xlsx", ".ods", ".csv"}
 PRES_EXTS = {".ppt", ".pptx", ".odp"}
 OFFICE_EXTS = WRITER_EXTS | CALC_EXTS | PRES_EXTS
 
-WRITER_TARGETS = ["pdf", "docx", "odt", "txt", "html", "epub", "rtf"]
-CALC_TARGETS = ["pdf", "xlsx", "ods", "csv", "html"]
-PRES_TARGETS = ["pdf", "pptx", "odp", "png", "html"]
+WRITER_TARGETS = ["pdf", "docx", "doc", "odt", "fodt", "txt", "html",
+                  "epub", "rtf"]
+CALC_TARGETS = ["pdf", "xlsx", "xls", "ods", "fods", "csv", "html"]
+PRES_TARGETS = ["pdf", "pptx", "ppt", "odp", "fodp", "html", "svg",
+                "png", "jpg", "gif", "bmp", "tif"]
 ALL_OFFICE_TARGETS = set(WRITER_TARGETS + CALC_TARGETS + PRES_TARGETS)
+
+# LibreOffice'e giden görsel tipli sunum çıktıları
+PRES_IMAGE_TARGETS = {"png", "jpg", "gif", "bmp", "tif", "svg"}
 
 PDF_TARGETS = {"png", "jpg"}
 TEXT_EXTS = {".txt", ".log", ".md"}
@@ -56,7 +62,7 @@ def targets_for(ext: str) -> list[str]:
     elif ext in IMAGE_EXTS:
         targets = IMAGE_TARGETS
     elif ext == ".pdf":
-        targets = ["png", "jpg", "txt"]
+        targets = ["png", "jpg", "svg", "txt"]
     elif ext in TEXT_EXTS:
         # LibreOffice .md okuyamaz; metin dosyaları Writer hedeflerine gider
         targets = ["pdf"] if ext == ".md" else WRITER_TARGETS
@@ -219,6 +225,18 @@ def image_convert(src: str, target: str) -> str:
                                         (16, 16)])
         elif target == "gif" and img.mode in ("RGBA", "RGB"):
             img.convert("P", palette=Image.ADAPTIVE, colors=256).save(dst)
+        elif target == "ppm":
+            img.convert("RGB").save(dst, "PPM")
+        elif target == "avif":
+            img.save(dst, "AVIF")
+        elif target == "icns":
+            w, h = img.size
+            size = min(w, h)
+            left, top = (w - size) // 2, (h - size) // 2
+            sq = img.crop((left, top, left + size, top + size)).convert("RGBA")
+            if size > 512:
+                sq = sq.resize((512, 512))
+            sq.save(dst, "ICNS")
         else:
             img.save(dst)
     return dst
@@ -237,6 +255,23 @@ def pdf_to_images(src: str, target: str) -> list[str]:
             suffix = "" if doc.page_count == 1 else f"_sayfa{i}"
             dst = f"{base}{suffix}.{target}"
             pix.save(dst)
+            outs.append(dst)
+    finally:
+        doc.close()
+    return outs
+
+
+def pdf_to_svg(src: str) -> list[str]:
+    """Her sayfayı vektörel SVG olarak çıkarır."""
+    outs = []
+    doc = fitz.open(src)
+    try:
+        base = os.path.splitext(src)[0]
+        for i, page in enumerate(doc, start=1):
+            suffix = "" if doc.page_count == 1 else f"_sayfa{i}"
+            dst = _dedupe(f"{base}{suffix}.svg", src)
+            with open(dst, "w", encoding="utf-8") as f:
+                f.write(page.get_svg_image(text_as_path=True))
             outs.append(dst)
     finally:
         doc.close()
@@ -337,12 +372,14 @@ def convert(src: str, target: str) -> list[str]:
     target = target.lower()
     if ext == ".pdf" and target in PDF_TARGETS:
         return pdf_to_images(src, target)
+    if ext == ".pdf" and target == "svg":
+        return pdf_to_svg(src)
     if ext == ".pdf" and target == "txt":
         return [pdf_to_text(src)]
     if ext in OFFICE_EXTS:
         if target == "pdf":
             return [office_to_pdf(src)]
-        if target in ALL_OFFICE_TARGETS or target == "png":
+        if target in ALL_OFFICE_TARGETS or target in PRES_IMAGE_TARGETS:
             return [_libreoffice_run(src, target)]
     if ext in IMAGE_EXTS and target in IMAGE_TARGETS:
         return [image_convert(src, target)]

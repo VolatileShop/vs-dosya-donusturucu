@@ -25,7 +25,7 @@ except Exception:
 
 APP_NAME = "VS Dönüştürücü"
 APP_TITLE = "VS Dosya Dönüştürücü"
-APP_VERSION = "1.5.3"
+APP_VERSION = "1.6.0"
 
 # Tek-örnek: bu port üzerinden ikinci başlatmalar dosyaları aktarır
 INSTANCE_PORT = 47631

@@ -9,11 +9,11 @@ dosya kartları (✕ ile tek tek çıkarma), modern koyu tema (CustomTkinter).
 ## Özellikler
 
 - 🪟 Küçük pencere (sürükle-bırak destekli), sistem tepsisinde bilinmez
-- 📊 **Word ailesi** (`docx`, `doc`, `odt`, `rtf`, `txt`) → `pdf`, `docx`, `odt`, `txt`, `html`, `epub`, `rtf`
-- 📈 **Excel ailesi** (`xlsx`, `xls`, `ods`, `csv`) → `pdf`, `xlsx`, `ods`, `csv`, `html`
-- 📽️ **PowerPoint ailesi** (`pptx`, `ppt`, `odp`) → `pdf`, `pptx`, `odp`, `png`, `html`
-- 🖼️ **Görseller** (`png`, `jpg`, `webp`, `bmp`, `tif`, `gif`) → `pdf`, `jpg`, `png`, `webp`, `bmp`, `tif`, `gif`, `ico`
-- 📄 **PDF** → `png`, `jpg` (sayfa sayfa) veya `txt` (metin çıkarma)
+- 📊 **Word ailesi** (`docx`, `doc`, `odt`, `rtf`, `txt`) → `pdf`, `docx`, `doc`, `odt`, `fodt`, `txt`, `html`, `epub`, `rtf`
+- 📈 **Excel ailesi** (`xlsx`, `xls`, `ods`, `csv`) → `pdf`, `xlsx`, `xls`, `ods`, `fods`, `csv`, `html`
+- 📽️ **PowerPoint ailesi** (`pptx`, `ppt`, `odp`) → `pdf`, `pptx`, `ppt`, `odp`, `fodp`, `html`, `svg`, `png`, `jpg`, `gif`, `bmp`, `tif`
+- 🖼️ **Görseller** (`png`, `jpg`, `webp`, `bmp`, `tif`, `gif`) → `pdf`, `jpg`, `png`, `webp`, `avif`, `bmp`, `tif`, `gif`, `tga`, `ppm`, `ico`, `icns`
+- 📄 **PDF** → `png`, `jpg` (sayfa sayfa), `svg` (vektör) veya `txt` (metin çıkarma)
 - 📝 `md` → `pdf`
 - 🖼️🖼️ **Çoklu görsel → tek PDF**: Birden fazla görsel seçip hedefi `pdf` yaparsan hepsi tek çok sayfalı PDF'te birleşir
 - ✅ Çoklu dosya desteği, tek örnek çalışma, uygulama içi otomatik güncelleme
@@ -86,4 +86,5 @@ git push origin v1.0.0
 - [x] v1.3 — Geniş format desteği: ofis aileleri arası dönüşüm, epub/html/ico/tif/gif, PDF→txt
 - [x] v1.4 — Çoklu görseli tek PDF'te birleştirme + tkdnd çökme düzeltmesi
 - [x] v1.5 — Tam arayüz yeniden tasarımı (CustomTkinter) + güvenlik sağlamlaştırması (dosya aktarım limiti, güncelleme boyut doğrulaması)
+- [x] v1.6 — Hedef formatlar genişletildi: ppt/doc/fodt/fods/fodp/svg/avif/tga/ppm/icns + sunumlardan görsel çıktılar + PDF→SVG
 - [ ] Windows 11 modern sağ tık menüsü — doğal (native) IExplorerCommand kabuk eklentisi gerektirir, ayrı proje ölçeğinde
