@@ -31,6 +31,23 @@ $cmdKey = "HKCU:\Software\Classes\`*\shell\VSDonusturucu\command"
 New-Item -Path $cmdKey -Force | Out-Null
 Set-ItemProperty -Path $cmdKey -Name "(default)" -Value ('"' + $exe + '" "%1"')
 
+# Masaustu + Baslat menusu kisayollari
+$ws = New-Object -ComObject WScript.Shell
+
+$desktop = [Environment]::GetFolderPath("Desktop")
+$lnk = $ws.CreateShortcut((Join-Path $desktop "VS Dosya Donusturucu.lnk"))
+$lnk.TargetPath = $exe
+$lnk.WorkingDirectory = $dir
+$lnk.Description = "VS Dosya Donusturucu"
+$lnk.Save()
+
+$startMenu = [Environment]::GetFolderPath("Programs")
+$lnk2 = $ws.CreateShortcut((Join-Path $startMenu "VS Dosya Donusturucu.lnk"))
+$lnk2.TargetPath = $exe
+$lnk2.WorkingDirectory = $dir
+$lnk2.Description = "VS Dosya Donusturucu"
+$lnk2.Save()
+
 Write-Host ""
 Write-Host "Kurulum tamamlandi!"
 Write-Host "Artik herhangi bir dosyaya sag tiklayip 'VS Dosya Donusturucu"
